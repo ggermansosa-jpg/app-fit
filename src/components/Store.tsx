@@ -5,6 +5,7 @@ import type { Session } from "@supabase/supabase-js";
 import { sb, supabaseConfigured } from "@/lib/supabase";
 import { MFIELDS, type DayData, type Measure, type Profile, type ProfileData } from "@/lib/fit";
 import { ymd } from "@/lib/format";
+import type { FoodHit } from "@/lib/foodSearch";
 
 export type Household = { id: string; name: string; invite_code: string };
 export type Member = { user_id: string; household_id: string; display_name: string };
@@ -26,6 +27,9 @@ type Ctx = {
   deleteMeasure: (pid: string, date: string) => Promise<void>;
   uploadPhoto: (pid: string, file: File) => Promise<string | null>;
   photoUrl: (path?: string) => string | null;
+  /** Alimentos usados antes (más recientes primero), con los últimos gramos */
+  foods: (FoodHit & { last_g?: number | null })[];
+  rememberFood: (h: FoodHit, g: number) => void;
   toast: (msg: string) => void;
   reload: () => Promise<void>;
 };
@@ -68,6 +72,7 @@ export function Store({ children, auth, welcome }: { children: ReactNode; auth: 
   const [base, setBase] = useState<{ session: Session; me: Member; household: Household; members: Member[] } | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [measures, setMeasures] = useState<Measure[]>([]);
+  const [foods, setFoods] = useState<(FoodHit & { last_g?: number | null })[]>([]);
   const [days, setDays] = useState<Record<string, DayData>>({});
   const [pid, setPidState] = useState<string | null>(() => {
     try { return typeof window === "undefined" ? null : localStorage.getItem("appfit_pid"); } catch { return null; }
@@ -110,6 +115,11 @@ export function Store({ children, auth, welcome }: { children: ReactNode; auth: 
     const d: Record<string, DayData> = {};
     for (const r of dys.data || []) d[`${r.profile_id}_${r.date}`] = r.data as DayData;
     setDays(d);
+    // Recientes: si la tabla todavía no existe (falta correr 0002_alimentos.sql) se ignora
+    const fr = await sb().from("foods").select("*").order("last_used", { ascending: false }).limit(60);
+    setFoods(
+      (fr.data || []).map((r) => ({ id: r.id, name: r.name, brand: r.brand || undefined, source: "mio" as const, k: Number(r.k), p: Number(r.p), c: Number(r.c), f: Number(r.f), last_g: r.last_g == null ? null : Number(r.last_g), uses: r.uses })),
+    );
     setState("ready");
   }, []);
 
@@ -210,6 +220,19 @@ export function Store({ children, auth, welcome }: { children: ReactNode; auth: 
     });
   }, [measures, state]);
 
+  const rememberFood = useCallback((h: FoodHit, g: number) => {
+    const prev = foods.find((x) => x.id === h.id);
+    const row = { ...h, source: "mio" as const, last_g: g };
+    setFoods((l) => [row, ...l.filter((x) => x.id !== h.id)]);
+    // Sin aviso si falla: los recientes son opcionales (la tabla sale de 0002_alimentos.sql)
+    void Promise.resolve(
+      sb().from("foods").upsert({
+        id: h.id, name: h.name, brand: h.brand ?? null, source: h.source === "mio" ? "mio" : h.source,
+        k: h.k, p: h.p, c: h.c, f: h.f, last_g: g, uses: ((prev as { uses?: number } | undefined)?.uses || 0) + 1, last_used: new Date().toISOString(),
+      }),
+    );
+  }, [foods]);
+
   const photoUrl = useCallback((path?: string) => (path ? urls[path] || null : null), [urls]);
 
   if (state === "loading") return <div className="empty sub" style={{ paddingTop: 80 }}>Cargando…</div>;
@@ -227,7 +250,7 @@ export function Store({ children, auth, welcome }: { children: ReactNode; auth: 
   const current = profiles.find((p) => p.id === pid)?.id ?? profiles[0]?.id ?? null;
   return (
     <StoreCtx.Provider
-      value={{ ...base, profiles, measures, pid: current, setPid, getDay, saveDay, saveProfile, createProfile, saveMeasure, deleteMeasure, uploadPhoto, photoUrl, toast, reload: load }}
+      value={{ ...base, profiles, measures, pid: current, setPid, getDay, saveDay, saveProfile, createProfile, saveMeasure, deleteMeasure, uploadPhoto, photoUrl, foods, rememberFood, toast, reload: load }}
     >
       {children}
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}

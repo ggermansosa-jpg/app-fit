@@ -31,7 +31,10 @@ export type DayData = {
   choice?: Partial<Record<SlotKey, number>>;
   eaten?: Partial<Record<SlotKey, boolean>>;
   workout?: Workout;
+  /** Alimentos sueltos cargados con el buscador (valores cada 100 g + gramos) */
+  extras?: Extra[];
 };
+export type Extra = { id: string; name: string; g: number; k: number; p: number; c: number; f: number; slot: SlotKey | "extra" };
 
 export const MFIELDS = [
   ["peso", "Peso", "kg"],

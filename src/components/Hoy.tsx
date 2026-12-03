@@ -7,11 +7,14 @@ import { DOW, MON, daysBetween, num, parseYmd, today } from "@/lib/format";
 import { useStore } from "./Store";
 import { Check, MacroBar, Ring, Sheet } from "./ui";
 import { MeasureSheet } from "./Progreso";
+import { FoodSearch } from "./FoodSearch";
+import { forGrams } from "@/lib/foodSearch";
 
 export function Hoy({ p, goTrain }: { p: Profile; goTrain: (key: string) => void }) {
   const { profiles, measures, getDay, saveDay } = useStore();
   const [evOpen, setEvOpen] = useState(false);
   const [mOpen, setMOpen] = useState(false);
+  const [fsOpen, setFsOpen] = useState(false);
   const date = today();
   const d = parseYmd(date);
   const day = getDay(p.id, date);
@@ -22,6 +25,11 @@ export function Hoy({ p, goTrain }: { p: Profile; goTrain: (key: string) => void
   for (const m of plan.meals) {
     if (!day.eaten?.[m.s]) continue;
     const t = m.event ? { k: plan.ev!.kcal, p: plan.ev!.p, c: plan.ev!.c, f: plan.ev!.f } : m.tot;
+    eaten.k += t.k; eaten.p += t.p; eaten.c += t.c; eaten.f += t.f;
+  }
+  const extras = day.extras || [];
+  for (const x of extras) {
+    const t = forGrams(x, x.g);
     eaten.k += t.k; eaten.p += t.p; eaten.c += t.c; eaten.f += t.f;
   }
   const mine = measures.filter((m) => m.profile_id === p.id);
@@ -60,7 +68,7 @@ export function Hoy({ p, goTrain }: { p: Profile; goTrain: (key: string) => void
           <div style={{ flex: 1 }}>
             <div className="sub">Objetivo del día</div>
             <div className="big">{T.kcal} <span style={{ fontSize: 15, fontWeight: 600, color: "var(--ink2)" }}>kcal</span></div>
-            <div className="muted">Marcá cada comida cuando la hagas.</div>
+            <div className="muted">{eaten.k > T.kcal + 50 ? `Te pasaste ${Math.round(eaten.k - T.kcal)} kcal.` : `Te quedan ${Math.max(0, Math.round(T.kcal - eaten.k))} kcal.`}</div>
           </div>
         </div>
         <div className="bars">
@@ -68,6 +76,21 @@ export function Hoy({ p, goTrain }: { p: Profile; goTrain: (key: string) => void
           <MacroBar lbl="Carbos" val={eaten.c} tgt={T.c} color="var(--c)" />
           <MacroBar lbl="Grasas" val={eaten.f} tgt={T.f} color="var(--f)" />
         </div>
+        <button className="btn soft block" style={{ marginTop: 12 }} onClick={() => setFsOpen(true)}>🔍 Buscar y sumar un alimento</button>
+        {extras.length > 0 && (
+          <ul className="items" style={{ marginTop: 10 }}>
+            {extras.map((x) => (
+              <li key={x.id}>
+                <span>{x.name} <span className="muted">· {x.g} g · {x.slot === "extra" ? "extra" : x.slot}</span></span>
+                <b>
+                  {Math.round(forGrams(x, x.g).k)} kcal{" "}
+                  <button className="linkbtn" style={{ padding: "0 4px", color: "var(--muted)" }} aria-label={`Quitar ${x.name}`}
+                    onClick={() => saveDay(p.id, date, (d) => { d.extras = (d.extras || []).filter((e) => e.id !== x.id); })}>✕</button>
+                </b>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <div className="card">
@@ -122,6 +145,7 @@ export function Hoy({ p, goTrain }: { p: Profile; goTrain: (key: string) => void
       </div>
       {evOpen && <EventSheet p={p} onClose={() => setEvOpen(false)} />}
       {mOpen && <MeasureSheet p={p} onClose={() => setMOpen(false)} />}
+      {fsOpen && <FoodSearch p={p} onClose={() => setFsOpen(false)} />}
     </>
   );
 }
