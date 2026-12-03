@@ -3,6 +3,7 @@
 // - USDA FoodData Central (alimentos genéricos; usa USDA_API_KEY o la clave pública DEMO_KEY)
 import { NextResponse } from "next/server";
 import { toEnglish } from "@/lib/foodSearch";
+import { usdaToEs } from "@/lib/usdaEs";
 import type { FoodHit } from "@/lib/foodSearch";
 
 const UA = "AppFit/1.0 (app personal de nutricion)";
@@ -102,7 +103,7 @@ async function searchUsda(q: string): Promise<FoodHit[]> {
     const pr = get(1003, 203), c = get(1005, 205), fa = get(1004, 204);
     if (pr == null || c == null || fa == null) continue;
     const k = get(1008, 208, 2047, 2048) ?? pr * 4 + c * 4 + fa * 9;
-    out.push({ id: `usda:${f.fdcId}`, name: f.description, source: "usda", k: Math.round(k), p: +pr.toFixed(1), c: +c.toFixed(1), f: +fa.toFixed(1) });
+    out.push({ id: `usda:${f.fdcId}`, name: usdaToEs(f.description), en: f.description, source: "usda", k: Math.round(k), p: +pr.toFixed(1), c: +c.toFixed(1), f: +fa.toFixed(1) });
   }
   return out;
 }

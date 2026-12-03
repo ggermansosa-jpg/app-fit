@@ -4,6 +4,8 @@ import { FOODS } from "./data";
 export type FoodHit = {
   id: string;
   name: string;
+  /** Nombre original en inglés (USDA) */
+  en?: string;
   brand?: string;
   source: "app" | "off" | "usda" | "mio";
   ar?: boolean;

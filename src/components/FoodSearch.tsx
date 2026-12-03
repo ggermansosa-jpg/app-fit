@@ -90,6 +90,7 @@ export function FoodSearch({ p, onClose }: { p: Profile; onClose: () => void }) 
             {list.map((h) => (
               <button key={h.id} className="food" onClick={() => pick(h)}>
                 <div className="fn">{h.name}{h.brand && <span className="muted"> · {h.brand}</span>}</div>
+                {h.en && <div className="muted" style={{ fontSize: 11.5 }}>{h.en}</div>}
                 <div className="muted">
                   {Math.round(h.k)} kcal · P {h.p} · C {h.c} · G {h.f} <span className="src">por 100 g · {SOURCE_LABEL[h.source]}{h.ar ? " 🇦🇷" : ""}</span>
                 </div>
